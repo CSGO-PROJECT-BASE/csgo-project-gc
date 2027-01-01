@@ -1,0 +1,57 @@
+# Free sticker placement PREVIEW (client_stickers.cpp). Lives in the game's
+# csgo_gc folder; while the game runs, edit and save it and the stickers on
+# every gun move straight away, in the inspect view too.
+# A line here wins over what the item has, for that slot, on every gun.
+#
+# slot   across   up   rotate   size
+#   slot    0-4 (or 5), or "all" for every slot without its own line
+#   across  game units to slide towards the sticker's right (as you look at it)
+#   up      game units to slide towards the sticker's top
+#   rotate  degrees to turn the sticker, clockwise as you look at it
+#   size    1 = the game's size; 1.5 = half as big again (0.5 - 2)
+#
+# Works in third person, first person and the inventory / inspect view, and the
+# numbers mean the same in all of them.
+#
+# Players place a sticker while applying it, in the game's apply-sticker view
+# (right mouse drag; see client_stickers.cpp). This file is for developers.
+
+0      1.5    0     0     1
+1      0      0     45    1
+
+# log 1          prints every sticker placed to csgo_gc/gc_log.txt
+# spray 1 2.2    EXPERIMENTAL depth limit (third person), see client_stickers.cpp
+# firstperson 0  leave first person to the game
+# fpmaterial 3   first person uses the third-person sticker material
+# tight 0        first person and inspect wrap stickers the old, looser way
+#                (default: tight -- no smearing onto steep or inner faces)
+# border 0       leave sticker textures clamping (default: border -- a sticker
+#                ends at its edge instead of streaking down the gun; needs a
+#                game restart to undo)
+# snap 0         a moved sticker stays on its slot's flat plane instead of
+#                being put on the gun's surface under it (default: snap)
+# flatao 0       a moved sticker keeps its slot's shading (grooves painted for
+#                the slot's own spot; default: shading baked for where it is,
+#                from the gun's own map, or flat if that is not possible)
+# facing 0.1     how far round a face can turn from a moved sticker and still
+#                take it, as a cosine (default -0.05, just past 90 degrees;
+#                higher leaves strips of gun showing along rounded edges)
+# depth 2        how far in from the surface a moved sticker reaches, in
+#                units (default 0 = half its half-size; this is what stops
+#                it going on round a grip or a tube)
+# lift 0.1       how far every model decal stands off its model, in units
+#                (default 0.005: ours sit on it with a depth bias instead;
+#                the game's own 0.1 left hairline gaps along hard edges)
+# smooth 0      how the gun's normals under a moved sticker are smoothed, as
+#                a fraction of its half-size (default 1; 0: one flat normal,
+#                the sticker's own; -1: left alone, so panel lines and
+#                chamfers under it catch the light as bright or rainbow
+#                streaks through the art)
+# shade 0.2     how dark the baked shading goes beside a step or a wall, 0
+#                to 1 (default 0.45; 0: no darkening at all)
+# free 0        the inspect view's turning: 0 the game's own (yaw, 50 degrees
+#                either way); 1 (default) yaw and roll about the barrel, no
+#                limits; 2 yaw and pitch. Middle mouse drag or the arrow
+#                keys turn the gun, the mouse wheel zooms.
+# invert 1      dragging up sends the top of the item away from you instead
+#                of bringing it round towards you

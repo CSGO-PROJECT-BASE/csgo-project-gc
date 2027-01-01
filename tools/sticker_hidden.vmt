@@ -1,0 +1,8 @@
+// CS:GO Project (14 Oct 2026): draws nothing. Used by csgo_gc client_stickers.cpp
+// as the material of an invisible copy of the inspect gun that carries moved
+// stickers (the decals still draw). Ship it with the game files.
+"UnlitGeneric"
+{
+	"$basetexture"	"vgui/white"
+	"$no_draw"	"1"
+}

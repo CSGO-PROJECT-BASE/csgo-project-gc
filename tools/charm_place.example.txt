@@ -1,0 +1,28 @@
+# Charms and sticker slabs TEST FILE (client_stickers.cpp, 6 December 2026).
+#
+# Copy this file into the game's csgo_gc folder and name it charm_place.txt.
+# While it names a charm, the gun in your hands shows that charm, whatever the
+# gun has. Edit and save it while the game is running and the charm moves
+# within a second or so (each new spot is made once, then kept).
+# Delete the file, or set "charm 0", to go back to what the guns really have.
+#
+# First person only for now.
+
+charm   1
+sticker 37
+slot    0
+across  0
+up      -1
+rotate  0
+out     0.4
+log     1
+
+# charm    1 = dog tag on a chain, 2 = sticker slab (a clear block with a sticker inside)
+# sticker  for a slab: the sticker kit number inside it (the number in items_game's sticker_kits;
+#          37 is Crown (Foil))
+# slot     which sticker slot's spot the numbers below are measured from (0 is the first slot)
+# across   game units to slide towards the sticker's right, as you look at it (-32 to 32)
+# up       game units to slide towards the sticker's top (-16 to 16)
+# rotate   degrees to turn it, clockwise as you look at it
+# out      how far it stands off the gun (0.2 to 0.9)
+# log 1    writes what is made and drawn to csgo_gc/gc_log.txt

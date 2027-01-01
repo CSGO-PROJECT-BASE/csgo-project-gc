@@ -1,0 +1,19 @@
+# Things a build or a program makes by itself
+__pycache__/
+node_modules/
+*.log
+*.bak*
+.vs/
+.vscode/
+*.dll
+*.so
+*.exp
+*.lib
+*.pdb
+*.mdmp
+build*/
+!build-game.bat
+!tools/**/build.bat
+inventory.txt
+inventory_ack.txt
+gc_log.txt

@@ -1,0 +1,373 @@
+
+
+"config"
+{
+  "vac_banned" "0"
+  "cmd_friendly" "0"
+  "cmd_teaching" "0"
+  "cmd_leader" "0"
+  "player_level" "1"
+  "player_cur_xp" "0"
+
+  "ranks"
+  {
+    "competitive_rank" "0"
+    "competitive_wins" "0"
+    "wingman_rank" "0"
+    "wingman_wins" "0"
+    "dangerzone_rank" "0"
+    "dangerzone_wins" "0"
+  }
+
+}
+
+"log_output" "2"
+
+// C2: answer Steam Cloud from csgo_gc/cloud/ so the game can keep the files it
+// stores there -- the weapon-shuffle lists above all. Under the override app id
+// the real cloud refuses every write, which is why shuffle never worked.
+// 0 hands the interface back to Steam untouched.
+"cloud_files_local" "1"
+
+  // NOTE: keys must live at the TOP LEVEL (outside the "config" { } wrapper) to be
+  // read. The KeyValue parser treats the outer "config" as a nested subkey, so
+  // anything inside that brace is ignored (that's why the coordinator keys sit here).
+  //
+  // There is also no closing brace at the end of this file, and there must not
+  // be one: KeyValue::Parse returns as soon as it sees a "}" at depth 0, so a
+  // stray brace silently hides every key below it. New keys go at the bottom.
+
+  // Phase 1/3: talk to the launcher's coordinator. Forced to the local
+  // machine for now (no VPS set up yet) -- see cloud-coordinator-url on the
+  // launcher side for the ping/fallback logic that eventually overrides this
+  // via the CSGO_COORDINATOR_URL environment variable.
+  "coordinator_enabled" "1"
+  "coordinator_url" "http://127.0.0.1:3100"
+
+  // How long a newly acquired item keeps its "new" tag before the GC retires it
+  // for the player. The tag is what makes an unbox feel like an unbox.
+  //
+  // 0 (the default) leaves the tag alone entirely, which is what we want: the
+  // tag never blocked anything. The storage-unit and trade-up refusals that
+  // this timer was built for were caused by item QUALITY, not by the tag -- an
+  // ordinary skin minted in game came out of its loot list at quality 0
+  // (vanilla stock), and the client will not store or contract a stock-quality
+  // item. StatTrak (Strange) and souvenir (Tournament) unboxes were never
+  // affected, which is exactly what the player saw. Inventory::
+  // NormalizePaintedItem now heals quality on the creation path as well as the
+  // file-read path, so there is nothing left for this timer to fix.
+  //
+  // Set it above 0 only if you deliberately want the badge to expire on its
+  // own; the retirement gestures (reopening the inventory, inspecting,
+  // equipping, opening a storage unit) still work regardless.
+  "new_item_acknowledge_seconds" "0"
+
+  // Storage-unit debugging: 2 = log to game console AND csgo_gc/gc_log.txt
+  "log_output" "2"
+
+  // --- dedicated server limits (S1/S2/S4) --------------------------------
+  //
+  // Only the game-server half of the GC reads these; on a client they are
+  // inert. Every one is a CEILING a legitimate client never approaches, and
+  // every default below is what ships -- listed explicitly so an operator can
+  // see what is being enforced without reading the source.
+  //
+  // Watch the once-a-minute aggregate line to know whether any of them bite:
+  //   gc-server: clients=A/B pending=P exhausted=E truncated=T rejects=R
+  //              dropped=D gifts_dropped=G queue=Q queue_dropped=QD swept=S
+  // Healthy looks like: clients tracking the player count, pending small and
+  // falling, and E/T/R/D/G/QD/S all flat. Any of them climbing names the
+  // problem -- see docs/HOST_STABILITY_REPORT.md.
+
+  // Inbound messages and bytes per second, per client. 0 disables.
+  "server_client_message_budget" "60"
+  "server_client_byte_budget" "1048576"
+
+  // Gift requests + deliveries per minute, per sender. A gift fans out to
+  // every other player on the server, so this one is deliberately tight.
+  "server_gift_budget" "10"
+
+  // Hard cap on GC messages queued while the server is not logged on to Steam
+  // (a missing or invalid GSLT). Oldest are dropped past this.
+  "server_queue_max" "256"
+
+  // Seconds between aggregate lines, and between ghost-client sweeps. 0 = off.
+  "server_stats_interval" "60"
+  "server_sweep_interval" "60"
+
+  // Strip the client-side Steam interface spoofs and the client callback pump
+  // on a dedicated server. LEAVE THIS AT 0. It was an attack-surface tidy-up
+  // with no bug behind it, and stripping SteamUtils removes the local answer
+  // to CheckFileSignature that the override appid depends on. 1 restores the
+  // 2026-08-26 behaviour for anyone who wants to A/B it.
+  "server_strip_client_proxies" "0"
+
+  // One log line per inbound client message. Was unconditional and buried
+  // everything else; leave at 0 unless chasing one specific client.
+  "server_log_every_message" "0"
+
+  // --- client: fold an operation's updates into one message --------------
+  //
+  // The CS:GO client rebuilds its whole inventory grid when shared-object
+  // traffic arrives -- the grid renders completely EMPTY for 2-3 frames, plus
+  // a render hitch.
+  //
+  //   0 - one update message per modified item (pre-2026-08-25 behaviour)
+  //   1 - one CMsgSOMultipleObjects for all of them (default)
+  //
+  // This does NOT affect creates and destroys, and cannot: in this protocol
+  // CMsgSOMultipleObjects carries only objects_modified, so an unboxed item's
+  // creation and the consumed case's destruction are separate messages however
+  // this is set. What the code guarantees for those is order -- every removal
+  // is sent before every addition, in the same frame.
+  "so_wave_batch" "1"
+
+  // --- client: echo positions the client already chose? ------------------
+  //
+  //   1 - always echo (default, and what you want)
+  //   0 - stay silent only for a plain rearrange of an item that was already
+  //       acknowledged.
+  //
+  // A first placement is ALWAYS echoed now, at either setting: that message
+  // carries the cleared "new item" bit and nothing else does. Suppressing it
+  // wedges the client - the reveal panel opens on an empty item showing
+  // "item_description" and the game stops asking the GC to open anything.
+  "setpos_echo" "1"
+
+  // --- the kill feed icon (refund_kill_icon.inc) --------------------------
+  //
+  // Runs on the refund's hooks, so it is off when refund_enabled is 0.
+  //
+  // The jumping icon in the kill feed for a kill made while in the air.
+  // 0 turns it off.
+  "inair_kill_icon" "1"
+
+  // --- skin quality (skin_quality.cpp, docs/SKIN_QUALITY.md) -------------
+  //
+  // Your own weapon-skin composites (1024 and up) stored uncompressed instead
+  // of the game's fast runtime DXT5 (block seams and hue shifts on fine
+  // patterns, most visible in inspect): 0 off, 1 the diffuse map unless
+  // Model/Texture Detail is Low (the default), 2 every map, no memory gate.
+  // About 21 MB a weapon at 2048 instead of 5.
+  "skins_lossless" "1"
+  // The biggest composite kept uncompressed: 1024 (1 Dec 2026) or 2048.
+  // The game is a 32-bit program with 4 GB at most, and 2048s at 21 MB each
+  // were a big part of it running out, so 2048s stay DXT5 (with the sharper
+  // mips below) unless this says 2048.
+  "skins_lossless_max" "1024"
+  // 5 Dec 2026, the freezes when a player joins or a round starts: the game
+  // makes every skin on one thread and can wait for it, and our sharper mip
+  // filter above costs about 120 ms for a 2048 skin. Skins bigger than
+  // skins_mip_max (512, 1024 or 2048) get the game's own fast filter, and in
+  // a burst ours stops after skins_mip_budget_ms in any one second (0 = no
+  // limit). gc_log.txt's "skin quality:" line every 5 minutes counts both.
+  "skins_mip_max" "1024"
+  "skins_mip_budget_ms" "40"
+  // How many extra threads share each skin's filter work, at low priority
+  // (composite_mips.cpp): -1 automatic (half the processor's threads less
+  // one, at most 3), 0 none, up to 7. The same threads also share the
+  // game's DXT compression of each skin. The result is the same either way.
+  "skins_mip_threads" "-1"
+  // A small dump in csgo_gc/freezes/ when the game has drawn no frame for
+  // this many seconds, so a freeze says what it was stuck on (at most 3 a
+  // game, kept 7 days; client_freeze_watch.cpp). Any stall over 2.5 seconds
+  // also gets a few "freeze:" lines in gc_log.txt saying where the game was.
+  // 0 turns both off.
+  "freeze_dump_seconds" "12"
+
+  // The game's model cache and sound cache (client_cache_limits.cpp, 2 Dec 2026).
+  // Limits in MB; 0 keeps the game's own (1024 MB models, 256 MB sounds).
+  // Models: 0, the game's own 1024. A smaller limit (448) crashed the game:
+  // once the cache is full it throws out model data the engine is still
+  // using (2 Dec 2026). The memory is saved by "models_on_demand" below.
+  // Sounds: 300 (18 Dec 2026, above the game's own 255). 128 (from 6 Dec)
+  // ran full about 5 minutes into a match, so in big gunfights sounds were
+  // thrown out and read from disk again (64 from 2 Dec was worse). The
+  // engine's code for throwing old sounds out froze the game
+  // when it picked a sound still loading (the freeze of 1 Dec 2026); the GC
+  // now fixes that code first and only lowers the limit if the fix went in
+  // ("caches: sound cache evictor fixed" in gc_log.txt). gc_log.txt gets a
+  // "caches:" line once a minute with what each holds.
+  "model_cache_mb" "0"
+  // 22 Dec 2026: 255, the same as normal CS:GO (it was 300 from 18 Dec). Over
+  // eight games in a row the cache had grown to 267 MB and never shrank; now
+  // sounds are given back at the main menu after each match, down to
+  // sound_cache_menu_mb, so one match holds about 110 to 140 MB and 255 is
+  // not reached. "caches: ... sounds given back" in gc_log.txt says when.
+  // sound_cache_menu_mb 0 turns the give-back off.
+  "sound_cache_mb" "255"
+  "sound_cache_menu_mb" "64"
+  // When the game runs short of memory (20 Dec 2026): with less than
+  // sound_cache_short_free_mb of its 4 GB free, the sound cache gives memory
+  // back a little at a time, down to sound_cache_short_mb, and gets the full
+  // sound_cache_mb again once there is room (800 MB free with these figures).
+  // A PC that never gets that low is not touched at all. "caches: memory is
+  // short" in gc_log.txt says when it happens. 0 free turns it off.
+  "sound_cache_short_mb" "128"
+  "sound_cache_short_free_mb" "600"
+
+  // Changing texture detail, screen size or window mode in a match
+  // (22 Dec 2026). The game then loads every texture again, and it kept a
+  // spare copy of each one until the whole reload was over: 1 GB and more at
+  // once, which filled the game's 4 GB and closed it. With 1 each spare copy
+  // is released as soon as the graphics card has the texture, the way the
+  // game already does it when it is not using several cores.
+  // "graphics: room kept during a texture reload" in gc_log.txt says when.
+  // 0 puts the stock behaviour back.
+  "texture_reload_room" "1"
+  // The same change of screen size or window mode also made the game read in
+  // every model it knows about, drawn or not (264 MB measured on Dust 2).
+  // With 0 a model is read when it is next drawn instead, as when it was
+  // first seen. 1 puts the game's own read-everything back.
+  "model_restore_in_match" "0"
+
+  // The multi-core renderer's four drawing buffers (20 Dec 2026). The engine
+  // sets aside 16 MB of the game's 4 GB for each as it starts and uses under
+  // 1 MB of each. 8 gives 32 MB back to every player, 4 would give 48. If a
+  // frame ever needed more than this the game would stop, so do not go lower
+  // without a test in the busiest scenes. 0 or 16 leaves the engine's own.
+  // "drawing buffers:" in gc_log.txt says what was done.
+  "queued_buffers_mb" "8"
+
+  // TEST ONLY: 1 writes csgo_gc/memory_map.txt at each new memory high,
+  // with which program file asked for each big block (client_memory_map.cpp).
+  "memory_map" "0"
+
+  // 21 Dec 2026: quitting ends the game once everything is saved, before the
+  // stock material system tidy-up that sometimes crashed (client_clean_exit.h).
+  // 0 puts the stock shut down back.
+  "clean_exit" "1"
+
+  // 29 Dec 2026 (client_quit_timer.h): closing the game sometimes hung in
+  // Steam's part for a minute or more. Once everything is saved, a game still
+  // closing 5 seconds later is ended. 0, or no line here, is off. Needs the freeze watch
+  // (freeze_dump_seconds not 0).
+  "quit_timer" "1"
+
+  // 22 Dec 2026 (client_tidy_and_highlights.h): only the main thread tidies
+  // the game's small-piece memory store; a tidy-up on the menu system's small
+  // thread closed the game with a stack overflow. 0 puts the stock way back.
+  "tidy_main_thread_only" "1"
+  // 22 Dec 2026: a recording's scan for kills and round events runs once per
+  // playback; a recording with none played at one picture in 5 seconds.
+  // 0 puts the stock way back.
+  "highlight_scan_once" "1"
+  // 22 Dec 2026 (client_error_note.cpp): the game's own fatal error message is
+  // listened for from start-up, before the engine, not only from the first
+  // frame. 0 puts the first-frame start back.
+  "early_error_note" "1"
+  // 22 Dec 2026 (gc_link_rules.h): once the player is in no game server, a
+  // server's link request is turned down and every link still open is closed
+  // by us, not left for Steam to time out at the menu. 0 puts the old way back.
+  "gc_link_tidy" "1"
+  // Models loaded the first time they are needed instead of every model the
+  // game precaches being read in at map load (client_cache_limits.cpp,
+  // 2 Dec 2026). 1 sets the engine's hidden mod_forcedata,
+  // mod_forcetouchdata and mod_touchalldata to 0. 2 also unlocks the models,
+  // and that CRASHED the game once the model cache filled up (the engine
+  // still uses a model's data after the cache can throw it out), so never
+  // use 2. 0 is the old way (everything loaded and kept).
+  "models_on_demand" "1"
+  // 0 (the default): the engine no longer reads every precached model in
+  // full when a map loads; each model is read the first time it is drawn
+  // (6 Dec 2026, client_cache_limits.cpp). That pass was what filled about
+  // 500 MB of the model cache, plus the graphics driver's copies, on every
+  // map. 1 is the game's own way. Only does anything with models_on_demand 1.
+  "touch_models_at_load" "0"
+  // TEST ONLY: 1 makes the model cache throw out everything not locked each
+  // time anything is added (the engine's hidden mem_force_flush). The worst
+  // case for the setting above; leave at 0.
+  "model_flush_test" "0"
+  // Model data thrown out once at the MAIN MENU after a match (6 Dec 2026,
+  // client_cache_limits.cpp). Once a match has been played, the game has to
+  // sit at the main menu (not connected, not loading) for this many seconds,
+  // then all model data is thrown out (the engine's r_flushlod, the same as
+  // changing Model Detail in the video settings), so the next match starts
+  // without what earlier maps left behind. Never during a match: on 5 Dec
+  // 2026 doing it 8 seconds into each map took the baked lighting off the
+  // map's models, froze the game for up to a minute and crashed it.
+  // 0 turns it off.
+  "flush_models_at_menu" "5"
+  // The old setting (during the match, a few seconds after each map loaded).
+  // The csgc.dll of 6 Dec 2026 and newer does not read it. It must stay 0 so
+  // an older csgc.dll never does it.
+  "flush_models_after_map" "0"
+
+  // Every composite's mip chain -- what the gun in hand is drawn from -- made
+  // with a Kaiser filter in linear light instead of the game's box filter in
+  // sRGB space (1), and how much unsharp mask goes on the diffuse's mips 1-3
+  // (0 none, 0.3 subtle, above 1 rings).
+  "skins_mip_filter" "1"
+  "skins_mip_sharpen" "0.5"
+  // TEST: write the first 64 chains to csgo_gc/composites/*.tga.
+  "skins_dump_composites" "0"
+  // Skin reuse (6 Dec 2026): when a round ends and the guns are removed,
+  // their finished skins are kept for a while, so the next gun with the same
+  // look (same skin, pattern and wear) gets it straight away instead of the
+  // game painting it again. Only in a match and while the game has 800 MB or
+  // more of its memory free; at the menu and on loading screens they are
+  // freed as before. 1 on, 0 off. skins_reuse_keep is how many may be kept
+  // (0 to 256), skins_reuse_mb about how much memory they may hold.
+  "skins_reuse" "1"
+  "skins_reuse_keep" "128"
+  "skins_reuse_mb" "192"
+
+  // Other players' skins made ahead of time (client_item_prewarm.cpp), in
+  // warmup, freeze time and between rounds. Off from 19 Nov 2026 because it
+  // made every item of every player and ran the game out of memory. On again
+  // from 5 Dec 2026 per side: only each player's items for the side they are
+  // on, let go at halftime and at the end of the map, and nothing more made
+  // while the game has under 700 MB of its memory free. Left at 0 for the
+  // 5 Dec release (not played yet); 1 turns it on once matches are steady.
+  "item_prewarm" "0"
+
+  // The game's main thread kept on the processor's fastest cores (client_fast_cores.cpp,
+  // 2 Dec 2026): Intel's fast cores on 12th gen and newer, and on AMD X3D chips with two
+  // halves the half with the big cache. Windows' own soft preference; nothing changes
+  // on a processor whose cores are all alike. 0 turns it off.
+  "fast_cores" "1"
+
+  // The game's sound follows the Windows playback device (client_sound_device.cpp, 22 Dec 2026):
+  // when the Windows default moves to another device and the old one still works, the game's own
+  // sound restart is asked for at the next moment no round is being played. A lost device (headset
+  // unplugged) is left to the game, which moves by itself. Going back to a device that dropped is
+  // done only once it has been steady for 20 seconds, and at most twice a game. 0 turns it off:
+  // sound then stays on the device the game started on.
+  "sound_device_follow" "1"
+
+  // How the game runs on this PC (client_fps_measure.cpp, 22 Dec 2026): average and lowest FPS and
+  // stutters, one line a map in csgo_gc\fps_report.txt for the launcher. Only when the launcher says
+  // the player shares it (Settings). 0 turns it off for good; 2 is for tests (it also times itself).
+  "fps_report" "1"
+
+  // Your own gun skin and gloves put back at once after a screen size, window mode or texture
+  // detail change in a match, instead of plain black for a second or two (skin_refill.cpp,
+  // 22 Dec 2026). A copy of each of your painted skins is kept on disk in csgo_gc\skin_copies
+  // while the game runs (no memory held, 256 MB of disk at most, and none when the disk is nearly
+  // full). 0 turns it off: the game paints them again as before.
+  "skin_refill" "1"
+
+  // Faster sines and cosines in the game's two busiest maths functions (AngleQuaternion
+  // and AngleMatrix, client_fast_sincos.cpp, 3 Dec 2026). Same results as the game's own,
+  // checked at every start before anything is changed. 0 turns it off.
+  "fast_sincos" "1"
+
+  // The sniper scope sometimes shows only half, or only its blur, because the frame it is
+  // drawn in was left too small (26 Dec 2026, client_scope_size.cpp). The frame is compared
+  // with the screen a few times a second and put right. 0 turns it off.
+  "scope_size_fix" "1"
+
+  // The very first shot after a start freezes the picture for about 36 ms, because the graphics driver only
+  // then gets the shot's effects ready. 1 has that done in the first pictures of a map instead (30 Dec 2026,
+  // client_first_shot_ready.cpp). 0 is off, until the game test has shown that it works. 2 is for tests.
+  "first_shot_ready" "0"
+
+  // The memory safety net (9 Dec 2026, client_error_note.cpp). The game is a
+  // 32-bit program and asks for big pictures and models in one piece, so it can
+  // run out with a few hundred MB free if that free memory is in small scattered
+  // gaps. The GC holds this many MB in one piece from the start and hands it to
+  // the game the moment the biggest free gap gets small or free memory gets
+  // low, then takes it back once there is plenty free again (after the match).
+  // It is only set aside, never used, so it costs nothing until it is needed.
+  // 0 turns it off.
+  "memory_safety_net_mb" "128"
